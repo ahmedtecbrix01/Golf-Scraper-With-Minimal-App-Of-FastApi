@@ -8,11 +8,12 @@ app = FastAPI()
 class ScrapeRequest(BaseModel):
     city: str
     country : str
+    pages : int
 
 @app.post('/api/scrape')
 def scraper_api(request:ScrapeRequest):
     try:
-        runer = M_Scorecard(request.city,request.country)
+        runer = M_Scorecard(request.city,request.country,request.pages)
         runer.login()
         return {"status": "success", "message": "Scraper completed"}
     except Exception as e:

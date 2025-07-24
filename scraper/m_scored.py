@@ -5,6 +5,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.common.by import By
 from selenium.common.exceptions import TimeoutException
+from selenium.webdriver.support.ui import Select
 import logging
 import os
 import json
@@ -31,9 +32,10 @@ class M_Scorecard:
     password = '12345678'
     all_href_to_dt = []
     
-    def __init__(self,city,country):
+    def __init__(self,city,country,pages):
         self.city = city
         self.country = country
+        self.pages = pages
     
     # login function
     def login(self):
@@ -67,33 +69,62 @@ class M_Scorecard:
     # main_scrapping
     def search_page(self):
         try:
-            self.driver.get('https://www.mscorecard.com/mscorecard/courses.php?CourseName=&Country=&SubmitButton=Search')
+            self.driver.get('https://www.mscorecard.com/mscorecard/courses.php')
             sleep(2)
+            
+            try:
+                SERCH_CITY = WebDriverWait(self.driver,10).until(EC.visibility_of_element_located((By.CSS_SELECTOR,'input#CourseName')))
+                SERCH_CITY.send_keys(self.city)
+
+                try:
+                    SERCH_COUNTRY = WebDriverWait(self.driver,10).until(EC.visibility_of_element_located((By.CSS_SELECTOR,'select#Country')))
+                    select = Select(SERCH_COUNTRY)
+                    select_text = self.country.capitalize()
+                    select.select_by_visible_text(select_text)
+
+                    try:
+                        HIT_SEARCH = WebDriverWait(self.driver,10).until(EC.visibility_of_element_located((By.CSS_SELECTOR,'button[name="SubmitButton"]')))
+                        HIT_SEARCH.click()
+                        sleep(2)
+                        
+                    except TimeoutException:
+                        logging.error('Hit Search Failed To Click')     
+
+                except TimeoutException as e:
+                     logging.error('We Could Found SERCH_CITY Input : )')   
+
+            except TimeoutException as e:
+                logging.error('We Could Found SERCH_CITY Input : )')
+                    
+            
             html = self.driver.page_source
             soup = bs(html,'html.parser')
             get_last_select_box = soup.find_all('select',class_='form-control')[2]
-            get_all_pages = len(get_last_select_box.find_all('option'))
+            if get_last_select_box:
+                get_all_pages = len(get_last_select_box.find_all('option'))
             
-            for page in range(1,get_all_pages+1):
-                html = self.driver.page_source
-                soup = bs(html,'html.parser')
-                get_all_a = soup.find_all('a',class_='no-hover')
-                if get_all_a:
-                    for anchor in get_all_a:
-                        base_url = 'https://www.mscorecard.com/mscorecard' + anchor.get('href') 
-                        print(base_url)
-                        self.all_href_to_dt.append(base_url)
-                    sleep(2)
-                    base_url = 'https://www.mscorecard.com/mscorecard/courses.php?page='+str(page)+'&CourseName=&Country=&SubmitButton=Search'
-                    self.driver.get(base_url)
-                else:
-                  logging.error('get_all_a missing in page no ',page)    
-            
-            for href in self.all_href_to_dt:
-                try:
-                    self.get_detail(href)
-                except Exception as e:
-                    logging.error('Loop Failed To Run Over The href')    
+                total_paginations = min(get_all_pages,self.pages)
+                            
+                for page in range(1,total_paginations+1):
+                        html = self.driver.page_source
+                        soup = bs(html,'html.parser')
+                        get_all_a = soup.find_all('a',class_='no-hover')
+                        if get_all_a:
+                            for anchor in get_all_a:
+                                base_url = 'https://www.mscorecard.com/mscorecard/' + anchor.get('href') 
+                                print(base_url)
+                                self.all_href_to_dt.append(base_url)
+                            sleep(2)
+                            base_url = 'https://www.mscorecard.com/mscorecard/courses.php?page='+str(page)+'&CourseName=&Country=&SubmitButton=Search'
+                            self.driver.get(base_url)
+                        else:
+                         logging.error('get_all_a missing in page no ',page)    
+                    
+                for href in self.all_href_to_dt:
+                        try:
+                            self.get_detail(href)
+                        except Exception as e:
+                            logging.error('Loop Failed To Run Over The href',e)              
             
         except Exception as e:
             logging.error('Error Comes From search_page' , e)  
@@ -120,7 +151,7 @@ class M_Scorecard:
                 address = get_address.text.split(',')[-1]
                 location = get_address.text
             else:
-                logging.warning('Could Not Find The Address')
+                self.logger.warning('Could Not Find The Address')
             
             get_slop_rating_td =  soup.find_all('tr',class_='nonfocus')[-2]
             get_slop_rating_td = get_slop_rating_td.find_all('td')[1]
@@ -133,7 +164,7 @@ class M_Scorecard:
             if get_score_card_table:
                 hole_count = len(get_score_card_table.find_all('tr',class_='nonfocus')) -2 
             else:
-                logging.error('get_score_card_table failed to find by soup')    
+                self.logger.error('get_score_card_table failed to find by soup')    
 
             # tees    
             get_first_td_get_score_card_table = get_score_card_table.find_all('tr',class_='total')[0]
@@ -195,7 +226,7 @@ class M_Scorecard:
             
             
         except Exception as e:
-            logging.error('Error In Extracting Get Detail ',e)    
+            self.logger.error('Error In Extracting Get Detail ',e)    
     
     def save_to_json(self, data, filename='mscorecard_courses.json'):
         """Append course data to a JSON file."""
