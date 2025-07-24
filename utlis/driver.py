@@ -7,5 +7,5 @@ def Chrome_Driver():
     chrome_Options.add_argument("--no-sandbox")
     chrome_Options.add_argument("--disable-dev-shm-usage")
     chrome_Options.add_argument("--start-maximized")  
-    chrome_Options.add_argument("--headless")  
+    # chrome_Options.add_argument("--headless")  
     return webdriver.Chrome(options=chrome_Options)

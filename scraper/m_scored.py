@@ -99,13 +99,16 @@ class M_Scorecard:
             
             html = self.driver.page_source
             soup = bs(html,'html.parser')
-            get_last_select_box = soup.find_all('select',class_='form-control')[2]
-            if get_last_select_box:
+            all_selects = soup.find_all('select', class_='form-control')
+            total_paginations = 1
+            if len(all_selects) > 2:
+                get_last_select_box = all_selects[2]
                 get_all_pages = len(get_last_select_box.find_all('option'))
-            
-                total_paginations = min(get_all_pages,self.pages)
+                print(get_all_pages)
+
+                total_paginations = min(get_all_pages, self.pages)
                             
-                for page in range(1,total_paginations+1):
+            for page in range(1,total_paginations+1):
                         html = self.driver.page_source
                         soup = bs(html,'html.parser')
                         get_all_a = soup.find_all('a',class_='no-hover')
@@ -120,7 +123,7 @@ class M_Scorecard:
                         else:
                          logging.error('get_all_a missing in page no ',page)    
                     
-                for href in self.all_href_to_dt:
+            for href in self.all_href_to_dt:
                         try:
                             self.get_detail(href)
                         except Exception as e:
